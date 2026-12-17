@@ -245,7 +245,8 @@ body::after {
     <div class="timer-txt"><div class="timer-num" id="timer-num">15:00</div><div class="timer-lbl" id="timer-lbl">分鐘</div></div>
   </div>
   <button class="btn-gold" id="btn-timer" onclick="timerToggle()">開始靜坐</button>
-  <div class="med-hint" id="med-hint">時間到會輕敲引磬三聲</div>
+  <div class="med-hint" id="med-hint">全程中文語音引導・時間到輕敲引磬三聲</div>
+  <button class="chip sel" id="btn-guide" style="margin-top:10px" onclick="toggleGuide()">語音引導：開</button>
   <button class="btn-outline" onclick="finishMeditation()">開始念咒</button>
   <a class="btn-text" href="https://www.youtube.com/watch?v=NZd3VzWpK5M" target="_blank" rel="noopener" style="margin-top:8px;text-decoration:none">搭配 YouTube 引導冥想 ›</a>
 </div></div>
@@ -386,7 +387,7 @@ document.addEventListener('visibilitychange',function(){
 
 /* ===== 畫面切換 ===== */
 function go(id){
-  if(id!=='s-mantra' && typeof stopSay==='function') stopSay();
+  if(typeof stopSpeech==='function' && id!==current) stopSpeech();
   document.querySelectorAll('.screen').forEach(function(s){ s.classList.remove('active'); });
   var el=document.getElementById(id); el.classList.add('active'); el.scrollTop=0; current=id;
   document.getElementById('btn-settings').style.display = id==='s-home'?'':'none';
@@ -429,7 +430,7 @@ var MINS=[5,10,15,20,30], tEnd=0, tLeft=0, tRun=false, tInt=null;
 function renderChips(){
   document.getElementById('chips').innerHTML = MINS.map(function(m){ return '<button class="chip'+(m===cfg.medMin?' sel':'')+'" onclick="pickMin('+m+')">'+m+' 分</button>'; }).join('');
 }
-function pickMin(m){ if(tRun) return; cfg.medMin=m; LS.set('cfg',cfg); tLeft=m*60; renderChips(); drawTimer(); }
+function pickMin(m){ if(tRun) return; stopSpeech(); cfg.medMin=m; LS.set('cfg',cfg); tLeft=m*60; renderChips(); drawTimer(); }
 function fmt(s){ s=Math.max(0,Math.ceil(s)); return Math.floor(s/60)+':'+('0'+(s%60)).slice(-2); }
 function drawTimer(){
   document.getElementById('timer-num').textContent=fmt(tLeft);
@@ -438,11 +439,13 @@ function drawTimer(){
 }
 function timerToggle(){
   safe(ac);
-  if(tRun){ tRun=false; clearInterval(tInt); LS.del('timer'); document.getElementById('btn-timer').textContent='繼續靜坐'; document.getElementById('timer-lbl').textContent='暫停'; return; }
+  if(tRun){ tRun=false; clearInterval(tInt); LS.del('timer'); if(spKind==='guide') stopSpeech(); document.getElementById('btn-timer').textContent='繼續靜坐'; document.getElementById('timer-lbl').textContent='暫停'; return; }
   if(tLeft<=0) tLeft=cfg.medMin*60;
+  if(tLeft>=cfg.medMin*60-0.5) guideReset(); else guideSync();
   tEnd=Date.now()+tLeft*1000; tRun=true; LS.set('timer',{end:tEnd,min:cfg.medMin,date:today()});
   safe(bell); document.getElementById('btn-timer').textContent='暫停'; document.getElementById('timer-lbl').textContent='靜坐中';
   clearInterval(tInt); tInt=setInterval(tickTimer,500);
+  tickTimer();
 }
 function tickTimer(){
   if(!tRun) return;
@@ -452,34 +455,78 @@ function tickTimer(){
     safe(bell,0); safe(bell,2.6); safe(bell,5.2);
     document.getElementById('btn-timer').textContent='再靜坐一次'; document.getElementById('timer-lbl').textContent='圓滿';
     document.getElementById('med-hint').textContent='靜坐圓滿，可以開始念咒';
+    if(cfg.guide!=='off') setTimeout(function(){ if(current==='s-meditation') guideSay(GUIDE_CLOSE); }, 6500);
+    drawTimer(); return;
   }
+  guideTick();
   drawTimer();
 }
-function finishMeditation(){ if(tRun){ tRun=false; clearInterval(tInt); LS.del('timer'); } curStep=0; curCount=0; saveProgress(); renderStep(); go('s-mantra'); }
+function finishMeditation(){ stopSpeech(); if(tRun){ tRun=false; clearInterval(tInt); LS.del('timer'); } curStep=0; curCount=0; saveProgress(); renderStep(); go('s-mantra'); }
 function initTimer(){
   var t=LS.get('timer',null);
   tLeft=cfg.medMin*60;
-  if(t && t.date===today() && t.end>Date.now()){ cfg.medMin=t.min; tEnd=t.end; tRun=true; tInt=setInterval(tickTimer,500); document.getElementById('btn-timer').textContent='暫停'; document.getElementById('timer-lbl').textContent='靜坐中'; tickTimer(); }
-  renderChips(); drawTimer();
+  if(t && t.date===today() && t.end>Date.now()){ cfg.medMin=t.min; tEnd=t.end; tRun=true; tLeft=(tEnd-Date.now())/1000; guideSync(); tInt=setInterval(tickTimer,500); document.getElementById('btn-timer').textContent='暫停'; document.getElementById('timer-lbl').textContent='靜坐中'; tickTimer(); }
+  renderChips(); drawTimer(); paintGuide();
 }
 
 function safe(fn,a){ try{ fn(a); }catch(e){} }
-/* ===== 示範發音（手機內建語音） ===== */
-var TTS = window.speechSynthesis || null, sayOn=false, sayFor=-1;
+/* ===== 語音引擎（手機內建語音，一段一段慢慢念） ===== */
+var TTS = window.speechSynthesis || null, sayOn=false, spTok=0, spKind='';
 function voiceFor(lang){
   if(!TTS) return null;
-  var vs=TTS.getVoices()||[], pre = lang==='sa' ? ['hi','sa','mr','ne'] : ['zh-TW','zh-HK','zh'];
+  var vs=[]; try{ vs=TTS.getVoices()||[]; }catch(e){}
+  var pre = lang==='sa' ? ['hi','sa','mr','ne'] : ['zh-TW','zh-HK','zh'];
   for(var i=0;i<pre.length;i++){
     var hit=vs.filter(function(v){ return v.lang && v.lang.replace('_','-').toLowerCase().indexOf(pre[i].toLowerCase())===0; });
-    if(hit.length){ var loc=hit.filter(function(v){ return v.localService; }); return (loc[0]||hit[0]); }
+    if(hit.length){
+      hit.sort(function(x,y){ return score(y)-score(x); });
+      return hit[0];
+    }
   }
   return null;
 }
-if(TTS && TTS.addEventListener) TTS.addEventListener('voiceschanged',function(){});
-function sayText(s){
-  if(s.say) return s.say;
-  if(s.type==='prayer') return s.lines.filter(function(l){return l;}).map(function(l){ return l.replace('{名}', cfg.name||'').replace(/ {2,}/g,' '); }).join('，');
-  return s.zh.replace(/\n/g,'，');
+function score(v){ var n=(v.name||'')+' '+(v.voiceURI||''); return (/premium|enhanced|增強|優化|高品質/i.test(n)?4:0) + (/siri/i.test(n)?2:0) + (v.localService?1:0); }
+function musicDuck(on){ try{ if(musicGain && AC) musicGain.gain.setTargetAtTime(on ? .08 : (cfg.music==='on'?.35:0), AC.currentTime, .3); }catch(e){} }
+function stopSpeech(){
+  spTok++; spKind='';
+  try{ if(TTS) TTS.cancel(); }catch(e){}
+  musicDuck(false);
+  if(sayOn){ sayOn=false; paintSay(); }
+}
+/* chunks: [{t:'文字', gap:停頓毫秒}] */
+function speakQueue(chunks, lang, rate, kind, done){
+  if(!TTS || typeof SpeechSynthesisUtterance==='undefined') return false;
+  stopSpeech(); var tok=++spTok; spKind=kind; musicDuck(true);
+  var v=voiceFor(lang), i=0;
+  function next(){
+    if(tok!==spTok) return;
+    if(i>=chunks.length){ spKind=''; musicDuck(false); if(done) done(); return; }
+    var c=chunks[i++], fired=false;
+    var u=new SpeechSynthesisUtterance(c.t);
+    u.lang = lang==='sa' ? 'hi-IN' : 'zh-TW'; if(v) u.voice=v;
+    u.rate=rate; u.pitch=lang==='sa' ? .95 : 1; u.volume=1;
+    var after=function(){ if(fired) return; fired=true; clearTimeout(guard); setTimeout(next, c.gap||0); };
+    u.onend=after; u.onerror=after;
+    var guard=setTimeout(after, 2500 + c.t.length*(lang==='sa'?420:380)/rate);
+    try{ TTS.speak(u); }catch(e){ after(); }
+  }
+  try{ TTS.cancel(); }catch(e){}
+  next();
+  return true;
+}
+/* 梵音咒：一個詞一個詞念，詞與詞之間停頓 */
+function mantraChunks(s){
+  if(s.say){
+    var out=[]; s.say.split(',').forEach(function(ph,pi,arr){
+      var ws=ph.trim().split(/\s+/).filter(function(w){return w;});
+      ws.forEach(function(w,wi){ out.push({t:w, gap: wi===ws.length-1 ? (pi===arr.length-1?0:900) : 420}); });
+    });
+    return out;
+  }
+  var txt = s.type==='prayer'
+    ? s.lines.filter(function(l){return l;}).map(function(l){ return l.replace('{名}', cfg.name||'').replace(/ {2,}/g,' ').trim(); })
+    : s.zh.split('\n');
+  return txt.map(function(t,k){ return {t:t.replace(/\s+/g,''), gap: k===txt.length-1?0:700}; });
 }
 function paintSay(){
   ['btn-say','btn-say-prayer'].forEach(function(id){
@@ -488,26 +535,68 @@ function paintSay(){
     b.querySelector('span').textContent = sayOn ? '停止' : (id==='btn-say' ? '示範發音' : '示範念誦');
   });
 }
-function stopSay(){
-  try{ if(TTS) TTS.cancel(); }catch(e){}
-  if(sayOn){ sayOn=false; try{ if(musicGain && AC) musicGain.gain.setTargetAtTime(cfg.music==='on'?.35:0, AC.currentTime, .3); }catch(e){} }
-  paintSay();
-}
+function stopSay(){ stopSpeech(); }
 function playSay(){
-  if(!TTS || typeof SpeechSynthesisUtterance==='undefined'){ toast('這支手機不支援語音示範'); return; }
-  if(sayOn){ stopSay(); return; }
-  var s=STEPS[curStep], lang=s.lang||'zh', v=voiceFor(lang);
-  if(lang==='sa' && !v && (TTS.getVoices()||[]).length){ toast('請到手機設定下載「印地語」語音'); }
-  var u=new SpeechSynthesisUtterance(sayText(s));
-  u.lang = lang==='sa' ? 'hi-IN' : 'zh-TW';
-  if(v) u.voice=v;
-  u.rate = lang==='sa' ? .72 : .85; u.pitch=1; u.volume=1;
-  var me=curStep;
-  u.onend=u.onerror=function(){ if(sayFor===me) stopSay(); };
-  TTS.cancel(); sayOn=true; sayFor=me; paintSay();
-  try{ if(musicGain && AC) musicGain.gain.setTargetAtTime(.06, AC.currentTime, .2); }catch(e){}
-  setTimeout(function(){ try{ TTS.speak(u); }catch(e){ stopSay(); } }, 60);
+  if(sayOn){ stopSpeech(); return; }
+  var s=STEPS[curStep], lang=s.lang||'zh';
+  if(lang==='sa' && !voiceFor('sa')){ var n=0; try{ n=(TTS.getVoices()||[]).length; }catch(e){} if(n) toast('請到手機設定下載「印地語」語音'); }
+  var ok=speakQueue(mantraChunks(s), lang, lang==='sa' ? .45 : .7, 'say', function(){ sayOn=false; paintSay(); });
+  if(!ok){ toast('這支手機不支援語音示範'); return; }
+  sayOn=true; paintSay();
 }
+
+/* ===== 靜坐語音引導（原創引導詞，依靜坐時間自動分配） ===== */
+var GUIDE_INTRO=[
+  [0,  '歡迎來到晨間靜坐。|請找一個舒服的姿勢坐好，背脊自然挺直。|雙肩放鬆，雙手輕輕放在腿上。'],
+  [24, '輕輕閉上眼睛。|我們先做三次深呼吸。|慢慢吸氣……|再慢慢吐氣……'],
+  [44, '再一次，慢慢吸氣……|慢慢吐氣……'],
+  [60, '最後一次，深深吸氣……|把所有的疲憊，慢慢吐出去……'],
+  [80, '現在，讓呼吸回到自然的節奏。|不用控制它，只是靜靜地看著它。'],
+  [105,'把注意力輕輕放在鼻尖。|感覺空氣進來時，微微的涼；|出去時，微微的暖。'],
+  [140,'從頭頂開始放鬆。|額頭放鬆，眉心放鬆。|眼睛、臉頰、下巴，都慢慢鬆開。'],
+  [175,'肩膀往下沉，手臂和手掌放鬆。|胸口和腹部，隨著呼吸輕輕起伏。'],
+  [210,'雙腿、雙腳也放鬆下來。|整個身體，被大地穩穩地支撐著。']
+];
+var GUIDE_MID=[
+  '如果有念頭升起，不用趕走它，也不用跟著它走。|看見它，然後輕輕把注意力帶回呼吸。',
+  '吸氣，知道自己在吸氣。|吐氣，知道自己在吐氣。',
+  '此刻什麼都不用做，什麼都不用想。|只是安住在當下。',
+  '感受這份安靜。|讓心像清晨的湖面，平靜而清澈。',
+  '如果發現自己分心了，沒有關係。|溫柔地，再回到呼吸就好。',
+  '每一次吐氣，都讓身體再放鬆一點。|每一次吸氣，都帶進清新與光明。'
+];
+var GUIDE_END=[[60,'靜坐即將圓滿。|慢慢加深呼吸，感覺身體的重量。'],[25,'輕輕動一動手指和腳趾。|準備好的時候，慢慢睜開眼睛。']];
+var GUIDE_CLOSE='靜坐圓滿。|帶著這份平靜，我們開始念咒。';
+var gCues=[], gIdx=0;
+function buildCues(total){
+  var c=[], endStart=total-75;
+  GUIDE_INTRO.forEach(function(g){ if(g[0]<endStart) c.push({at:g[0],t:g[1]}); });
+  var from=(c.length?c[c.length-1].at:0)+45;
+  if(endStart-from>=40){
+    var n=Math.min(GUIDE_MID.length, Math.floor((endStart-from)/60)+1), step=(endStart-from)/Math.max(n,1);
+    for(var k=0;k<n;k++) c.push({at:Math.round(from+k*step), t:GUIDE_MID[k]});
+  }
+  if(total>=120) GUIDE_END.forEach(function(g){ c.push({at:total-g[0], t:g[1]}); });
+  return c;
+}
+function guideChunks(t){ var ps=t.split('|'); return ps.map(function(x,k){ return {t:x, gap: k===ps.length-1?0:(/……$/.test(x)?2600:1300)}; }); }
+function guideSay(t){ if(cfg.guide==='off') return; speakQueue(guideChunks(t), 'zh', .78, 'guide'); }
+function guideTick(){
+  if(cfg.guide==='off' || !gCues.length) return;
+  var el=cfg.medMin*60 - tLeft;
+  while(gIdx<gCues.length && gCues[gIdx].at<=el){
+    var cue=gCues[gIdx++];
+    if(el-cue.at<=20) guideSay(cue.t);   /* 太久以前的段落（例如從背景回來）就略過 */
+  }
+}
+function guideReset(){ gCues=buildCues(cfg.medMin*60); gIdx=0; }
+function guideSync(){ gCues=buildCues(cfg.medMin*60); var el=cfg.medMin*60 - tLeft; gIdx=0; while(gIdx<gCues.length && gCues[gIdx].at<el-1) gIdx++; }
+function toggleGuide(){
+  cfg.guide = cfg.guide==='off' ? 'on' : 'off'; LS.set('cfg',cfg); paintGuide();
+  if(cfg.guide==='off' && spKind==='guide') stopSpeech();
+  toast(cfg.guide==='on' ? '語音引導 開' : '語音引導 關');
+}
+function paintGuide(){ var b=document.getElementById('btn-guide'); if(b){ b.classList.toggle('sel', cfg.guide!=='off'); b.textContent = cfg.guide!=='off' ? '語音引導：開' : '語音引導：關'; } }
 
 /* ===== 念咒流程 ===== */
 function nameLine(l){
