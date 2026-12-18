@@ -108,6 +108,10 @@ body::after {
 .timer-txt { position:absolute; inset:0; display:flex; flex-direction:column; align-items:center; justify-content:center; }
 .timer-num { font-family:var(--brush); font-size:50px; color:var(--gold-light); letter-spacing:2px; text-shadow:0 0 24px rgba(201,168,76,.45); font-variant-numeric:tabular-nums; }
 .timer-lbl { font-size:11px; letter-spacing:4px; color:var(--gold-dim); margin-top:2px; }
+.yt-sub { font-size:12px; letter-spacing:4px; color:var(--gold-dim); margin:4px 0 12px; }
+.yt-wrap { width:100%; max-width:420px; aspect-ratio:16/9; border:1px solid rgba(201,168,76,.35); border-radius:3px; overflow:hidden; background:#000; box-shadow:0 0 30px rgba(201,168,76,.12); }
+.yt-wrap iframe { width:100%; height:100%; border:0; display:block; }
+.long-title { font-family:var(--brush); font-size:18px; letter-spacing:5px; color:var(--gold); margin:4px 0 2px; }
 .med-hint { font-size:12px; color:var(--gold-dim); text-align:center; letter-spacing:2px; margin-top:6px; line-height:1.9; }
 
 /* 念咒 */
@@ -236,19 +240,27 @@ body::after {
 <!-- 靜坐 -->
 <div class="screen" id="s-meditation"><div class="inner">
   <div class="instr-main">靜坐</div>
+  <div class="yt-sub">十分鐘引導冥想</div>
+  <div class="yt-wrap"><iframe id="yt" title="十分鐘引導冥想" src="https://www.youtube.com/embed/NZd3VzWpK5M?playsinline=1&rel=0&modestbranding=1&enablejsapi=1" allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowfullscreen referrerpolicy="strict-origin-when-cross-origin"></iframe></div>
+  <div class="med-hint">點影片播放・引導結束後按「開始念咒」</div>
+  <button class="btn-gold" onclick="finishMeditation()">開始念咒</button>
+
+  <div class="divider" style="margin-top:26px"><div class="divider-d"></div></div>
+  <div class="long-title">需要更長的靜坐</div>
   <div class="chips" id="chips"></div>
-  <div class="timer-wrap">
-    <svg viewBox="0 0 220 220">
-      <circle cx="110" cy="110" r="100" fill="none" stroke="rgba(201,168,76,.12)" stroke-width="3"/>
-      <circle id="ring" cx="110" cy="110" r="100" fill="none" stroke="var(--gold)" stroke-width="3" stroke-linecap="round" stroke-dasharray="628.3" stroke-dashoffset="0" style="filter:drop-shadow(0 0 6px rgba(201,168,76,.6));transition:stroke-dashoffset 1s linear"/>
-    </svg>
-    <div class="timer-txt"><div class="timer-num" id="timer-num">15:00</div><div class="timer-lbl" id="timer-lbl">分鐘</div></div>
+  <div id="long-panel" style="display:none;width:100%;flex-direction:column;align-items:center">
+    <div class="timer-wrap">
+      <svg viewBox="0 0 220 220">
+        <circle cx="110" cy="110" r="100" fill="none" stroke="rgba(201,168,76,.12)" stroke-width="3"/>
+        <circle id="ring" cx="110" cy="110" r="100" fill="none" stroke="var(--gold)" stroke-width="3" stroke-linecap="round" stroke-dasharray="628.3" stroke-dashoffset="0" style="filter:drop-shadow(0 0 6px rgba(201,168,76,.6));transition:stroke-dashoffset 1s linear"/>
+      </svg>
+      <div class="timer-txt"><div class="timer-num" id="timer-num">20:00</div><div class="timer-lbl" id="timer-lbl">分鐘</div></div>
+    </div>
+    <button class="btn-gold" id="btn-timer" onclick="timerToggle()">開始靜坐</button>
+    <div class="med-hint" id="med-hint">全程輕柔語音引導・時間到輕敲引磬三聲</div>
+    <button class="chip sel" id="btn-guide" style="margin-top:10px" onclick="toggleGuide()">語音引導：開</button>
+    <button class="btn-outline" onclick="finishMeditation()">開始念咒</button>
   </div>
-  <button class="btn-gold" id="btn-timer" onclick="timerToggle()">開始靜坐</button>
-  <div class="med-hint" id="med-hint">全程中文語音引導・時間到輕敲引磬三聲</div>
-  <button class="chip sel" id="btn-guide" style="margin-top:10px" onclick="toggleGuide()">語音引導：開</button>
-  <button class="btn-outline" onclick="finishMeditation()">開始念咒</button>
-  <a class="btn-text" href="https://www.youtube.com/watch?v=NZd3VzWpK5M" target="_blank" rel="noopener" style="margin-top:8px;text-decoration:none">搭配 YouTube 引導冥想 ›</a>
 </div></div>
 
 <!-- 念咒 -->
@@ -312,7 +324,7 @@ var STEPS = [
   { type:'count',  name:'藥師佛心咒', total:21, zh:'爹雅他 嗡\n貝堪則 貝堪則\n瑪哈 貝堪則\n惹紫 薩穆噶爹 梭哈', py:'TE YA TA om BE KAN ZE BE KAN ZE\nMA HA BE KAN ZE RA ZRA SA MU GA TE SO HA', lang:'sa', say:'तयाथा, ओम् बेकान्ज़े बेकान्ज़े, महा बेकान्ज़े, राद्ज़ा समुद्गते सोहा', rom:'Tayata oṃ bekandze bekandze\nmaha bekandze radza samudgate soha', note:'藏傳念法・梵文原音為 bhaiṣajye bhaiṣajye mahābhaiṣajye' },
   { type:'count',  name:'心經心咒', total:21, zh:'揭諦 揭諦\n波羅揭諦\n波羅僧揭諦\n菩提 薩婆訶', py:'ga de ga de ba ra ga de\nba ra sam ga de bo ti SOHA', lang:'sa', say:'गते गते, पारगते, पारसंगते, बोधि स्वाहा', rom:'Gate gate pāragate\npārasaṃgate bodhi svāhā', note:'梵文原音・「波羅」的 pā 要拉長' },
   { type:'count',  name:'准提心咒', total:21, zh:'嗡 折隸\n主隸 准提\n梭哈', py:'om zhe li zhu li zhun ti so ha', lang:'sa', say:'ॐ चले चुले चुन्दी स्वाहा', rom:'Oṃ cale cule cundī svāhā', note:'梵文原音・c 念近「恰」：恰雷・珠雷・尊地' },
-  { type:'count',  name:'補闕真言', total:3,  zh:'唵 波利\n波利 摩訶波利\n莎訶', py:'', lang:'zh', note:'依經文字面念誦' },
+  { type:'count',  name:'補闕真言', total:3,  zh:'唵 波利\n波利 摩訶波利\n莎訶', py:'', lang:'zh', note:'此版本查無可靠的梵文對照・示範依經文字面念誦' },
   { type:'prayer', name:'迴向偈', lines:['弟子 {名} 願以此功德','回向給我累劫的冤親債主','祈請準提佛母慈悲做主','超拔他們','令業障消除，往生淨土','','弟子 {名} 真心求懺悔','願準提佛母慈悲加持'] }
 ];
 
@@ -411,6 +423,7 @@ function go(id){
   document.getElementById('btn-settings').style.display = id==='s-home'?'':'none';
   keepAwake(id==='s-meditation'||id==='s-mantra');
   if(id==='s-home') renderHome();
+  if(id==='s-meditation') safe(ytInit); else ytPause();
 }
 function unlockAudio(){
   try{ if(navigator.audioSession) navigator.audioSession.type='playback'; }catch(e){}
@@ -444,11 +457,12 @@ function streakInfo(){
 function markDone(){ var days=LS.get('days',[]); if(days.indexOf(today())<0){ days.push(today()); LS.set('days',days); } }
 
 /* ===== 靜坐計時 ===== */
-var MINS=[5,10,15,20,30], tEnd=0, tLeft=0, tRun=false, tInt=null;
+var MINS=[20,30], longOpen=false, tEnd=0, tLeft=0, tRun=false, tInt=null;
 function renderChips(){
-  document.getElementById('chips').innerHTML = MINS.map(function(m){ return '<button class="chip'+(m===cfg.medMin?' sel':'')+'" onclick="pickMin('+m+')">'+m+' 分</button>'; }).join('');
+  document.getElementById('chips').innerHTML = MINS.map(function(m){ return '<button class="chip'+(longOpen&&m===cfg.medMin?' sel':'')+'" onclick="pickMin('+m+')">'+m+' 分</button>'; }).join('');
 }
-function pickMin(m){ if(tRun) return; stopSpeech(); cfg.medMin=m; LS.set('cfg',cfg); tLeft=m*60; renderChips(); drawTimer(); }
+function pickMin(m){ if(tRun) return; stopSpeech(); cfg.medMin=m; LS.set('cfg',cfg); tLeft=m*60; openLong(); renderChips(); drawTimer(); }
+function openLong(){ longOpen=true; document.getElementById('long-panel').style.display='flex'; safe(loadGuide); ytPause(); }
 function fmt(s){ s=Math.max(0,Math.ceil(s)); return Math.floor(s/60)+':'+('0'+(s%60)).slice(-2); }
 function drawTimer(){
   document.getElementById('timer-num').textContent=fmt(tLeft);
@@ -457,8 +471,9 @@ function drawTimer(){
 }
 function timerToggle(){
   safe(ac);
-  if(tRun){ tRun=false; clearInterval(tInt); LS.del('timer'); if(spKind==='guide') stopSpeech(); document.getElementById('btn-timer').textContent='繼續靜坐'; document.getElementById('timer-lbl').textContent='暫停'; return; }
+  if(tRun){ tRun=false; clearInterval(tInt); LS.del('timer'); stopSpeech(); document.getElementById('btn-timer').textContent='繼續靜坐'; document.getElementById('timer-lbl').textContent='暫停'; return; }
   if(tLeft<=0) tLeft=cfg.medMin*60;
+  safe(loadGuide); ytPause();
   if(tLeft>=cfg.medMin*60-0.5) guideReset(); else guideSync();
   tEnd=Date.now()+tLeft*1000; tRun=true; LS.set('timer',{end:tEnd,min:cfg.medMin,date:today()});
   safe(bell); document.getElementById('btn-timer').textContent='暫停'; document.getElementById('timer-lbl').textContent='靜坐中';
@@ -473,7 +488,7 @@ function tickTimer(){
     safe(bell,0); safe(bell,2.6); safe(bell,5.2);
     document.getElementById('btn-timer').textContent='再靜坐一次'; document.getElementById('timer-lbl').textContent='圓滿';
     document.getElementById('med-hint').textContent='靜坐圓滿，可以開始念咒';
-    if(cfg.guide!=='off') setTimeout(function(){ if(current==='s-meditation') guideSay(GUIDE_CLOSE); }, 6500);
+    if(cfg.guide!=='off') setTimeout(function(){ if(current==='s-meditation') guideSay(GUIDE_CLOSE,'c0'); }, 6500);
     drawTimer(); return;
   }
   guideTick();
@@ -482,8 +497,9 @@ function tickTimer(){
 function finishMeditation(){ stopSpeech(); if(tRun){ tRun=false; clearInterval(tInt); LS.del('timer'); } curStep=0; curCount=0; saveProgress(); renderStep(); go('s-mantra'); }
 function initTimer(){
   var t=LS.get('timer',null);
+  if(MINS.indexOf(cfg.medMin)<0) cfg.medMin=20;
   tLeft=cfg.medMin*60;
-  if(t && t.date===today() && t.end>Date.now()){ cfg.medMin=t.min; tEnd=t.end; tRun=true; tLeft=(tEnd-Date.now())/1000; guideSync(); tInt=setInterval(tickTimer,500); document.getElementById('btn-timer').textContent='暫停'; document.getElementById('timer-lbl').textContent='靜坐中'; tickTimer(); }
+  if(t && t.date===today() && t.end>Date.now() && MINS.indexOf(t.min)>=0){ openLong(); cfg.medMin=t.min; tEnd=t.end; tRun=true; tLeft=(tEnd-Date.now())/1000; guideSync(); tInt=setInterval(tickTimer,500); document.getElementById('btn-timer').textContent='暫停'; document.getElementById('timer-lbl').textContent='靜坐中'; tickTimer(); }
   renderChips(); drawTimer(); paintGuide();
 }
 
@@ -506,7 +522,7 @@ function voiceFor(lang){
 function score(v){ var n=(v.name||'')+' '+(v.voiceURI||''); return (/premium|enhanced|增強|優化|高品質/i.test(n)?4:0) + (/siri/i.test(n)?2:0) + (v.localService?1:0); }
 function musicDuck(on){ try{ if(musicGain && AC) musicGain.gain.setTargetAtTime(on ? .08 : (cfg.music==='on'?.35:0), AC.currentTime, .3); }catch(e){} }
 function stopSpeech(){
-  spTok++; spKind='';
+  spTok++; spKind=''; if(typeof stopGuideAudio==='function') stopGuideAudio();
   try{ if(TTS) TTS.cancel(); }catch(e){}
   musicDuck(false);
   if(sayOn){ sayOn=false; paintSay(); }
@@ -563,6 +579,20 @@ function playSay(){
   sayOn=true; paintSay();
 }
 
+/* ===== YouTube 引導冥想 ===== */
+var ytPlayer=null, ytApi=false;
+function ytInit(){
+  if(ytApi) return; ytApi=true;
+  window.onYouTubeIframeAPIReady=function(){
+    try{ ytPlayer=new YT.Player('yt',{events:{onStateChange:function(e){
+      if(e.data===1){ stopSpeech(); if(tRun) timerToggle(); try{ music.pause(); }catch(x){} }
+      else if((e.data===0||e.data===2) && cfg.music==='on'){ safe(applyMusic); }
+    }}}); }catch(x){}
+  };
+  var sc=document.createElement('script'); sc.src='https://www.youtube.com/iframe_api'; sc.async=true; document.head.appendChild(sc);
+}
+function ytPause(){ try{ if(ytPlayer && ytPlayer.pauseVideo) ytPlayer.pauseVideo(); }catch(e){} }
+
 /* ===== 靜坐語音引導（原創引導詞，依靜坐時間自動分配） ===== */
 var GUIDE_INTRO=[
   [0,  '歡迎來到晨間靜坐。|請找一個舒服的姿勢坐好，背脊自然挺直。|雙肩放鬆，雙手輕輕放在腿上。'],
@@ -584,27 +614,52 @@ var GUIDE_MID=[
   '每一次吐氣，都讓身體再放鬆一點。|每一次吸氣，都帶進清新與光明。'
 ];
 var GUIDE_END=[[60,'靜坐即將圓滿。|慢慢加深呼吸，感覺身體的重量。'],[25,'輕輕動一動手指和腳趾。|準備好的時候，慢慢睜開眼睛。']];
+var GUIDE_KEYS=['i0','i1','i2','i3','i4','i5','i6','i7','i8','m0','m1','m2','m3','m4','m5','e0','e1','c0'];
 var GUIDE_CLOSE='靜坐圓滿。|帶著這份平靜，我們開始念咒。';
 var gCues=[], gIdx=0;
 function buildCues(total){
   var c=[], endStart=total-75;
-  GUIDE_INTRO.forEach(function(g){ if(g[0]<endStart) c.push({at:g[0],t:g[1]}); });
+  GUIDE_INTRO.forEach(function(g,k){ if(g[0]<endStart) c.push({at:g[0],t:g[1],k:'i'+k}); });
   var from=(c.length?c[c.length-1].at:0)+45;
   if(endStart-from>=40){
     var n=Math.min(GUIDE_MID.length, Math.floor((endStart-from)/60)+1), step=(endStart-from)/Math.max(n,1);
-    for(var k=0;k<n;k++) c.push({at:Math.round(from+k*step), t:GUIDE_MID[k]});
+    for(var k=0;k<n;k++) c.push({at:Math.round(from+k*step), t:GUIDE_MID[k], k:'m'+k});
   }
-  if(total>=120) GUIDE_END.forEach(function(g){ c.push({at:total-g[0], t:g[1]}); });
+  if(total>=120) GUIDE_END.forEach(function(g,k){ c.push({at:total-g[0], t:g[1], k:'e'+k}); });
   return c;
 }
 function guideChunks(t){ var ps=t.split('|'); return ps.map(function(x,k){ return {t:x, gap: k===ps.length-1?0:(/……$/.test(x)?2600:1300)}; }); }
-function guideSay(t){ if(cfg.guide==='off') return; speakQueue(guideChunks(t), 'zh', .78, 'guide'); }
+var gBufs={}, gLoad=false, gSrc=null;
+function loadGuide(){
+  if(gLoad) return; var c=ac(); if(!c || !window.fetch) return; gLoad=true;
+  GUIDE_KEYS.forEach(function(k){
+    fetch('guide/'+k+'.mp3').then(function(r){ if(!r.ok) throw 0; return r.arrayBuffer(); })
+      .then(function(ab){ return new Promise(function(res,rej){ var q=c.decodeAudioData(ab,res,rej); if(q&&q.then) q.then(res,rej); }); })
+      .then(function(b){ gBufs[k]=b; }).catch(function(){});
+  });
+}
+function stopGuideAudio(){ if(gSrc){ var x=gSrc; gSrc=null; try{ x.stop(); }catch(e){} } }
+function guideSay(t,key){
+  if(cfg.guide==='off') return;
+  var b=key && gBufs[key];
+  if(b && AC){
+    stopSpeech(); musicDuck(true);
+    try{
+      var src=AC.createBufferSource(); src.buffer=b; src.connect(AC.destination);
+      src.onended=function(){ if(gSrc===src){ gSrc=null; musicDuck(false); } };
+      src.start(0); gSrc=src; return;
+    }catch(e){}
+  }
+  speakQueue(guideChunks(t), 'zh', .78, 'guide');
+}
 function guideTick(){
   if(cfg.guide==='off' || !gCues.length) return;
   var el=cfg.medMin*60 - tLeft;
   while(gIdx<gCues.length && gCues[gIdx].at<=el){
-    var cue=gCues[gIdx++];
-    if(el-cue.at<=20) guideSay(cue.t);   /* 太久以前的段落（例如從背景回來）就略過 */
+    var cue=gCues[gIdx];
+    if(cue.k && !gBufs[cue.k] && gLoad && el-cue.at<6) break;   /* 錄音還在載入，稍等一下 */
+    gIdx++;
+    if(el-cue.at<=20) guideSay(cue.t, cue.k);   /* 太久以前的段落（例如從背景回來）就略過 */
   }
 }
 function guideReset(){ gCues=buildCues(cfg.medMin*60); gIdx=0; }
